@@ -50,6 +50,13 @@ import (
 //
 // JSON-теги обязаны совпадать с phpsapi.Request.
 type Request struct {
+	// Mode — способ исполнения. Пустой — обработчик запроса: суперглобалы
+	// из Request, вывод в Body, exit() считается сбоем.
+	//
+	// ModeRun ("run") — скрипт как CLI-программа: argv, chdir в корень
+	// проекта, срез shebang, composer-прокси. exit() — штатное завершение,
+	// его код приходит в Response.ExitCode. Нужен для PHPUnit и подобных.
+	Mode string `json:"mode,omitempty"`
 	// Script — путь к PHP-скрипту внутри mount.
 	Script string `json:"script"`
 	// Server — ключи $_SERVER (REQUEST_METHOD, REQUEST_URI и т.д.).
@@ -78,6 +85,15 @@ type Response struct {
 	Headers []string `json:"headers,omitempty"`
 	// Status — код из http_response_code() или 200.
 	Status int `json:"status"`
+
+	// ExitCode — код завершения CLI-программы (Request.Mode == "run").
+	// Для обработчика запроса всегда 0.
+	ExitCode int `json:"exitCode,omitempty"`
+	// Exited — скрипт завершился сам через exit(), а не дошёл до конца.
+	//
+	// Для ModeRun это штатный путь: PHPUnit всегда завершается так, и
+	// ненулевой ExitCode означает проваленные тесты, а не сбой транспорта.
+	Exited bool `json:"exited,omitempty"`
 }
 
 // PoolConfig — настройки пула.
@@ -110,7 +126,17 @@ type PoolConfig struct {
 	// Библиотека выставляет true по умолчанию: PHP — деталь реализации, а
 	// ответ приходит в Response.Body. Для отладки скрипта задайте
 	// CODEGUARD_VERBOSE=1 в окружении.
+	//
+	// Для CLI-режима (Request.Mode == "run") этого мало: exit() уводит
+	// управление мимо сбора Body, и единственный носитель результата —
+	// stdout процесса. Тогда нужен StreamStdio.
 	Quiet bool `json:"Quiet,omitempty"`
+	// StreamStdio — пропускать вывод PHP в stdout/stderr процесса.
+	//
+	// Нужен там, где вывод программы и есть результат: CLI-запуск (PHPUnit,
+	// скрипт с exit()). В режиме обработчика запроса оставьте false — ответ
+	// придёт в Response.Body, а в stdout хоста PHP-вывод попадать не должен.
+	StreamStdio bool `json:"StreamStdio,omitempty"`
 }
 
 // CreateWorkers создаёт пул воркеров для проекта.
