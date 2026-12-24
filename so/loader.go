@@ -137,6 +137,11 @@ type PoolConfig struct {
 	// скрипт с exit()). В режиме обработчика запроса оставьте false — ответ
 	// придёт в Response.Body, а в stdout хоста PHP-вывод попадать не должен.
 	StreamStdio bool `json:"StreamStdio,omitempty"`
+	// Prewarm поднимает все воркеры в NewPool, а не на первом запросе.
+	//
+	// Нужен, когда воркер одноразовый (MaxRequests=1): иначе старт процесса
+	// оплачивается в каждом запросе.
+	Prewarm bool `json:"Prewarm,omitempty"`
 }
 
 // CreateWorkers создаёт пул воркеров для проекта.
